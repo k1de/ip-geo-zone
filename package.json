@@ -1,0 +1,17 @@
+{
+    "name": "ip-geo-zone",
+    "version": "1.0.0",
+    "description": "Simple library for determining country and timezone from IP address",
+    "keywords": ["ip", "geo", "country", "timezone", "geolocation"],
+    "license": "ISC",
+    "author": "tish",
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "test": "node test/test.js"
+    },
+    "devDependencies": {
+        "typescript": "^5.8.3"
+    }
+}
