@@ -1,4 +1,6 @@
-# Publish only dist
+# Publish only dist and data (dist/index.js imports ../data/*.js)
 # Note: package.json, README*, LICENSE*, CHANGELOG* are always included automatically
 *
 !dist/**
+!data/**
+*.tmp

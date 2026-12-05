@@ -9,7 +9,11 @@
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "scripts": {
-        "test": "node test/test.js"
+        "build": "tsc",
+        "pretest": "npm run build",
+        "test": "node test/test.js",
+        "update-data": "node scripts/update-data.js",
+        "prepublishOnly": "npm test"
     },
     "devDependencies": {
         "typescript": "^5.8.3"
