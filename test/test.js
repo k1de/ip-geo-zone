@@ -1,10 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aton4, findCountryByIp, findTimezoneByIp, findTimezonesByCountry } from '../dist/index.js'
+import { aton4, findCountryByIp, findTimezoneByIp, findTimezonesByCountry, getRanges, ntoa4 } from '../dist/index.js'
 import countriesData from '../data/countries.js'
 import timezonesData from '../data/timezones.js'
-
-const ntoa = number => [24, 16, 8, 0].map(shift => (number >>> shift) & 255).join('.')
 
 test('known IPs', () => {
     const cases = [
@@ -94,7 +92,7 @@ test('main timezone of multi-timezone countries', () => {
         assert.ok(findTimezonesByCountry(country).includes(timezone), `${timezone} is not listed for ${country}`)
         const range = countriesData.find(record => record.countryCode === country)
         assert.ok(range, `no IP ranges for ${country}`)
-        assert.equal(findTimezoneByIp(ntoa(range.startIp)), timezone, country)
+        assert.equal(findTimezoneByIp(ntoa4(range.startIp)), timezone, country)
     }
 })
 
@@ -114,7 +112,7 @@ test('lookups are consistent with the data', () => {
     }
     const sample = [...countriesData.filter((_, i) => i % 97 === 0), ...firstOfCountry.values()]
     for (const { startIp, endIp, countryCode } of sample) {
-        for (const ip of [ntoa(startIp), ntoa(endIp)]) {
+        for (const ip of [ntoa4(startIp), ntoa4(endIp)]) {
             assert.equal(findCountryByIp(ip), countryCode, ip)
             const timezone = findTimezoneByIp(ip)
             const timezones = findTimezonesByCountry(countryCode)
@@ -135,4 +133,48 @@ test('timezone names are valid', () => {
             assert.doesNotThrow(() => new Intl.DateTimeFormat('en', { timeZone }), `${country}: ${timeZone}`)
         }
     }
+})
+
+test('ntoa4 is the inverse of aton4', () => {
+    for (const ip of ['0.0.0.0', '0.0.0.255', '1.2.3.4', '8.8.8.8', '127.0.0.1', '128.0.0.0', '192.168.1.1', '255.255.255.255']) {
+        assert.equal(ntoa4(aton4(ip)), ip)
+    }
+    for (const n of [-1, 2 ** 32, 1.5, NaN, Infinity]) {
+        assert.throws(() => ntoa4(n), RangeError, String(n))
+    }
+})
+
+test('getRanges of a known country', () => {
+    for (const country of ['US', 'RU', 'DE', 'GL']) {
+        const ranges = getRanges(country)
+        assert.ok(ranges.length > 0, country)
+        let previousEnd = -1
+        for (const [start, end] of ranges) {
+            assert.ok(aton4(start) <= aton4(end), `${country}: ${start} > ${end}`)
+            assert.ok(aton4(start) > previousEnd, `${country}: ${start} is not after the previous range`)
+            previousEnd = aton4(end)
+            assert.equal(findCountryByIp(start), country, start)
+            assert.equal(findCountryByIp(end), country, end)
+        }
+    }
+    // Values match the data (GL: small country, keeps a failure diff readable)
+    const expected = countriesData.filter(record => record.countryCode === 'GL').map(record => [record.startIp, record.endIp])
+    assert.deepEqual(getRanges('GL').map(([start, end]) => [aton4(start), aton4(end)]), expected)
+})
+
+// Lengths instead of deepEqual on big arrays: a failing deepEqual on ~65k US ranges hangs node:test
+test('getRanges edge cases', () => {
+    assert.equal(getRanges('XX').length, 0)
+    assert.equal(getRanges('us').length, 0)
+    // The bundled data has no IPv6
+    assert.equal(getRanges('US', { ipv6: true }).length, 0)
+    assert.deepEqual(getRanges('GL', { ipv6: false }), getRanges('GL'))
+    assert.deepEqual(getRanges('GL', null), getRanges('GL'))
+    // Every range belongs to exactly one country
+    const countries = new Set(countriesData.map(record => record.countryCode))
+    const total = [...countries].reduce((sum, country) => sum + getRanges(country).length, 0)
+    assert.equal(total, countriesData.length)
+    // Results are copies: mutating them does not affect later calls
+    getRanges('US')[0][0] = 'changed'
+    assert.notEqual(getRanges('US')[0][0], 'changed')
 })

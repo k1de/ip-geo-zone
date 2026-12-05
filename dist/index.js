@@ -4,6 +4,8 @@ import countriesData from '../data/countries.js';
 import timezonesData from '../data/timezones.js';
 /** Sorted by startIp, non-overlapping (guaranteed by scripts/update-data.js). */
 const countryRanges = countriesData;
+/** Ranges grouped by country, built on the first getRanges call. */
+let rangesByCountry = null;
 /**
  * Main timezone for multi-timezone countries whose first listed timezone is not the main one.
  * Every value must be present in the country's list in data/timezones.js (checked by tests).
@@ -36,6 +38,18 @@ const PRIVATE_RANGES = [
  */
 export function aton4(ipAddress) {
     return ipAddress.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
+}
+/**
+ * Converts a numeric representation back to an IPv4 address (inverse of aton4).
+ * @param n - Integer from 0 to 4294967295.
+ * @returns IPv4 address as a string (e.g., "192.168.1.1").
+ * @throws RangeError if n is not an integer from 0 to 4294967295.
+ */
+export function ntoa4(n) {
+    if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) {
+        throw new RangeError(`Expected an integer from 0 to 4294967295, got ${n}`);
+    }
+    return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
 }
 /**
  * Converts an IPv4 address (or IPv4-mapped IPv6, e.g. "::ffff:8.8.8.8") to a number.
@@ -113,4 +127,29 @@ export function findTimezoneByIp(ipAddress) {
         return null;
     }
     return PRIMARY_TIMEZONES[countryCode] ?? findTimezonesByCountry(countryCode)?.[0] ?? null;
+}
+/**
+ * Returns IP ranges of a country in ascending order.
+ * @param country - Country code (e.g., "US").
+ * @param options.ipv6 - Return IPv6 ranges. The bundled data is IPv4 only, so this currently returns [].
+ * @returns Array of [start, end] addresses (e.g., [["1.32.233.0", "1.32.233.255"], ...]), or [] if the country has no data.
+ */
+export function getRanges(country, options = {}) {
+    // Optional chaining: JS callers may pass null
+    if (options?.ipv6) {
+        return [];
+    }
+    if (!rangesByCountry) {
+        rangesByCountry = new Map();
+        for (const range of countryRanges) {
+            const ranges = rangesByCountry.get(range.countryCode);
+            if (ranges) {
+                ranges.push(range);
+            }
+            else {
+                rangesByCountry.set(range.countryCode, [range]);
+            }
+        }
+    }
+    return (rangesByCountry.get(country) ?? []).map(({ startIp, endIp }) => [ntoa4(startIp), ntoa4(endIp)]);
 }

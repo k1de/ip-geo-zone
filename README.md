@@ -13,7 +13,7 @@ npm install ip-geo-zone
 ## Usage
 
 ```javascript
-import { findCountryByIp, findTimezoneByIp, findTimezonesByCountry, aton4 } from 'ip-geo-zone'
+import { findCountryByIp, findTimezoneByIp, findTimezonesByCountry, getRanges, aton4, ntoa4 } from 'ip-geo-zone'
 
 // Get country code from IP
 const country = findCountryByIp('8.8.8.8')
@@ -27,9 +27,14 @@ console.log(timezone) // 'America/New_York'
 const timezones = findTimezonesByCountry('US')
 console.log(timezones) // ['America/New_York', 'America/Detroit', ...]
 
-// Convert IP to numeric representation
+// Get IP ranges of country
+const ranges = getRanges('US')
+console.log(ranges) // [[start, end], ...], e.g. [['1.32.233.0', '1.32.233.255'], ...] (depends on the data release)
+
+// Convert IP to numeric representation and back
 const numeric = aton4('192.168.1.1')
 console.log(numeric) // 3232235777
+console.log(ntoa4(numeric)) // '192.168.1.1'
 ```
 
 ## API
@@ -46,9 +51,17 @@ Returns the main timezone of the IP address's country (e.g., `'America/New_York'
 
 Returns array of timezone names for the given country code, or `null` if not found.
 
+### `getRanges(country: string, { ipv6 = false } = {}): Array<[start: string, end: string]>`
+
+Returns IP ranges of the given country code in ascending order, from the same data as `findCountryByIp`, or `[]` if the country has no data. The bundled data is IPv4 only, so `{ ipv6: true }` returns `[]`. Use `aton4` to work with the ranges as numbers.
+
 ### `aton4(ipAddress: string): number`
 
 Converts IPv4 address string to numeric representation.
+
+### `ntoa4(n: number): string`
+
+Converts numeric representation back to IPv4 address string (inverse of `aton4`). Throws `RangeError` if `n` is not an integer from `0` to `4294967295`.
 
 ## Data
 
